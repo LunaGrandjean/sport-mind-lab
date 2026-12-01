@@ -35,15 +35,14 @@ describe("Bonneteau", () => {
     for (const level of [0, -1, 1.5, Infinity, NaN]) expect(() => calibration(level)).toThrow();
     let previous = Infinity;
     for (let level = 1; level <= 200; level++) {
-      const round = makeRound({ balls: 1, cups: 3, level }, 800, 500, seeded(level));
-      const motion = round.batches[0].motionEnd - round.batches[0].motionStart;
-      expect(motion).toBeGreaterThan(0);
-      expect(motion).toBeLessThan(previous);
-      previous = motion;
+      const interval = calibration(level).swapDuration;
+      expect(interval).toBeGreaterThan(0);
+      expect(interval).toBeLessThan(previous);
+      previous = interval;
     }
   });
 
-  test("chaque balle reste dans son gobelet, le nombre de balles et les permutations sont conservés", () => {
+  test("chaque balle suit son propre gobelet jusqu'à la numérotation finale, y compris au ralenti", () => {
     for (const cups of [2, 3, 7, 11, 16, 20]) {
       for (const balls of [1, Math.min(10, cups - 1)]) {
         for (const level of [1, 6, 11, 500]) {
@@ -53,25 +52,24 @@ describe("Bonneteau", () => {
           );
           expect(occupied.size).toBe(balls);
           expect(round.answers).toHaveLength(balls);
-          expect(round.batches[0].start).toBe(0);
-          expect(round.batches.at(-1)!.end).toBeCloseTo(round.duration, 10);
-          for (const [index, batch] of round.batches.entries()) {
-            expect(new Set(batch.after).size).toBe(cups);
-            expect(batch.after.toSorted((a, b) => a - b)).toEqual(round.initialOrder);
-            if (index) expect(batch.before).toEqual(round.batches[index - 1].after);
-            const positions = cupPositions(round, (batch.start + batch.end) / 2);
+          expect((round.frames.length - 1) * round.frameDuration).toBeCloseTo(round.duration, 10);
+          expect(round.finalOrder.toSorted((a, b) => a - b)).toEqual(round.initialOrder);
+          for (let sample = 0; sample <= 20; sample++) {
+            const time = (round.duration * sample) / 20;
+            const positions = cupPositions(round, time);
             expect(positions.filter((cup) => cup.hasBall).map((cup) => cup.id)).toEqual([
               ...occupied,
             ]);
             expect(positions.every((cup) => Number.isFinite(cup.x) && Number.isFinite(cup.y))).toBe(
               true,
             );
+            expect(cupPositions(round, time)).toEqual(positions);
           }
           const final = cupPositions(round, round.duration);
           round.finalOrder.forEach((id, slot) => {
             const position = final.find((cup) => cup.id === id)!;
-            expect(position.x).toBeCloseTo(round.slots[slot].x, 8);
-            expect(position.y).toBeCloseTo(round.slots[slot].y, 8);
+            expect(position.x).toBeCloseTo(round.frames.at(-1)![id * 2], 8);
+            expect(position.y).toBeCloseTo(round.frames.at(-1)![id * 2 + 1], 8);
             expect(round.answers.includes(slot + 1)).toBe(occupied.has(id));
           });
         }
@@ -79,21 +77,63 @@ describe("Bonneteau", () => {
     }
   });
 
-  test("les échanges sont continus et les deux gobelets restent distincts à mi-course", () => {
-    const round = makeRound({ balls: 10, cups: 20, level: 11 }, 390, 558, seeded(92));
-    for (const batch of round.batches) {
-      const middle = cupPositions(round, (batch.start + batch.end) / 2);
-      for (let i = 0; i < batch.moves.length; i += 2) {
-        const a = middle.find((cup) => cup.id === batch.moves[i].cupId)!;
-        const b = middle.find((cup) => cup.id === batch.moves[i + 1].cupId)!;
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(round.cupWidth);
+  test("les déplacements libres restent dans la table sans masquer les autres gobelets", () => {
+    for (const [width, height] of [
+      [1200, 600],
+      [390, 558],
+      [240, 160],
+    ]) {
+      const round = makeRound({ balls: 10, cups: 20, level: 100 }, width, height, seeded(92));
+      for (let sample = 0; sample <= 600; sample++) {
+        const time = (round.duration * sample) / 600;
+        const positions = cupPositions(round, time);
+        for (const [index, cup] of positions.entries()) {
+          expect(cup.x).toBeGreaterThanOrEqual(round.bounds.left - 0.01);
+          expect(cup.x).toBeLessThanOrEqual(round.bounds.right + 0.01);
+          expect(cup.y).toBeGreaterThanOrEqual(round.bounds.top - 0.01);
+          expect(cup.y).toBeLessThanOrEqual(round.bounds.bottom + 0.01);
+          for (const other of positions.slice(index + 1))
+            expect(
+              Math.hypot(
+                (cup.x - other.x) / round.separationX,
+                (cup.y - other.y) / round.separationY,
+              ),
+            ).toBeGreaterThan(1);
+        }
+        const immediatelyAfter = cupPositions(round, time + 1e-7);
+        positions.forEach((cup, index) =>
+          expect(
+            Math.hypot(cup.x - immediatelyAfter[index].x, cup.y - immediatelyAfter[index].y),
+          ).toBeLessThan(0.001),
+        );
       }
-      const before = cupPositions(round, batch.end - 1e-7),
-        after = cupPositions(round, batch.end + 1e-7);
-      before.forEach((cup, index) =>
-        expect(Math.hypot(cup.x - after[index].x, cup.y - after[index].y)).toBeLessThan(0.001),
-      );
     }
+  });
+
+  test("trois gobelets peuvent bouger simultanément sans paire ni retour aux emplacements de départ", () => {
+    const round = makeRound({ balls: 1, cups: 3, level: 1 }, 1000, 600, seeded(17));
+    const first = cupPositions(round, 2),
+      second = cupPositions(round, 2.1);
+    const vectors = first.map((cup, index) => ({
+      x: second[index].x - cup.x,
+      y: second[index].y - cup.y,
+    }));
+    expect(vectors.every((v) => Math.hypot(v.x, v.y) > 1)).toBe(true);
+    expect(Math.abs(vectors[0].x * vectors[1].y - vectors[1].x * vectors[0].y)).toBeGreaterThan(1);
+    const initial = cupPositions(round, 0),
+      final = cupPositions(round, round.duration);
+    for (const cup of final)
+      expect(
+        Math.min(...initial.map((other) => Math.hypot(cup.x - other.x, cup.y - other.y))),
+      ).toBeGreaterThan(1);
+    const beforeStop = cupPositions(round, round.duration - 0.01);
+    expect(
+      Math.max(
+        ...final.map((cup, index) =>
+          Math.hypot(cup.x - beforeStop[index].x, cup.y - beforeStop[index].y),
+        ),
+      ),
+    ).toBeLessThan(0.1);
   });
 
   test("il reste toujours un gobelet vide et les paramètres invalides sont refusés", () => {

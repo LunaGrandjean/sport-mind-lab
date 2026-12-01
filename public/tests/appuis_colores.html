@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Appuis colorés</title>
+    <link rel="stylesheet" href="./appuis-colores.css" />
+  </head>
+  <body>
+    <main id="menu" class="page">
+      <section class="panel">
+        <p class="eyebrow">Coordination et repérage des appuis</p>
+        <h1>Appuis colorés</h1>
+        <p class="intro">
+          Deux plantes de pieds, des zones colorées, une position à reproduire sur vos disques au
+          sol.
+        </p>
+        <form id="settingsForm">
+          <fieldset class="modes">
+            <legend>Choisir un mode</legend>
+            <label
+              ><input type="radio" name="mode" value="1" checked /><span
+                ><strong>1 · Placement libre</strong
+                ><small
+                  >Tailles et positions aléatoires. Le pied gauche peut apparaître à droite de
+                  l’écran.</small
+                ></span
+              ></label
+            >
+            <label
+              ><input type="radio" name="mode" value="2" /><span
+                ><strong>2 · Côte à côte ou en fente</strong
+                ><small
+                  >Gauche à gauche, droite à droite. Les tailles, l’écartement et le décalage
+                  changent.</small
+                ></span
+              ></label
+            >
+            <label
+              ><input type="radio" name="mode" value="3" /><span
+                ><strong>3 · Mes disques au sol</strong
+                ><small
+                  >Placez vos disques sur un plan en centimètres. Les pieds utilisent uniquement
+                  cette disposition.</small
+                ></span
+              ></label
+            >
+          </fieldset>
+          <fieldset id="colorSettings">
+            <legend>Couleurs des zones · modes 1 et 2</legend>
+            <div id="colors" class="color-options"></div>
+            <p id="colorError" role="alert" class="error"></p>
+          </fieldset>
+          <section id="floorSettings" hidden>
+            <h2>Dimensions du plan et des pieds</h2>
+            <div class="fields">
+              <label
+                >Largeur au sol (cm)<input
+                  id="floorWidth"
+                  type="number"
+                  min="40"
+                  max="600"
+                  value="120"
+                  required
+              /></label>
+              <label
+                >Profondeur au sol (cm)<input
+                  id="floorHeight"
+                  type="number"
+                  min="40"
+                  max="600"
+                  value="100"
+                  required
+              /></label>
+              <label
+                >Longueur de pied (cm)<input
+                  id="footLength"
+                  type="number"
+                  min="18"
+                  max="35"
+                  step="0.5"
+                  value="26"
+                  required
+              /></label>
+              <label
+                >Écartement maximal (cm)<input
+                  id="maxSpread"
+                  type="number"
+                  min="15"
+                  max="80"
+                  value="60"
+                  required
+              /></label>
+              <label
+                >Décalage avant/arrière maximal (cm)<input
+                  id="maxStagger"
+                  type="number"
+                  min="0"
+                  max="70"
+                  value="40"
+                  required
+              /></label>
+            </div>
+            <p class="hint">
+              Les deux pieds ont ici la même longueur. L’écartement et le décalage se mesurent entre
+              les centres des pieds. Un carreau représente 10 cm ; chaque disque mesure 8 cm de
+              diamètre.
+            </p>
+            <p id="savedPlan" class="hint"></p>
+          </section>
+          <div class="instructions">
+            G = pied gauche · D = pied droit. L’affichage reste visible sans limite de temps.
+            <strong>Espace masque la combinaison ; l’appui suivant en affiche une nouvelle.</strong>
+            Aucun score ni correction.
+          </div>
+          <div class="actions">
+            <button id="startButton" type="submit">Afficher une combinaison</button
+            ><button type="button" class="secondary" id="menuFullscreen">Plein écran</button>
+          </div>
+          <p class="hint">
+            Pendant l’exercice : Espace afficher / masquer · M ou Échap réglages · F plein écran · E
+            modifier le plan du mode 3.
+          </p>
+        </form>
+      </section>
+    </main>
+    <main id="editor" class="page wide" hidden>
+      <header class="editor-heading">
+        <div>
+          <p class="eyebrow">Mode 3 · votre installation</p>
+          <h1>Placer les disques</h1>
+        </div>
+        <button id="editorMenu" class="secondary" type="button">Réglages</button>
+      </header>
+      <p class="intro">
+        Cliquez sur une couleur pour ajouter un disque, puis faites-le glisser sur le plan.
+        Reproduisez les distances de votre installation au sol. Les positions sont conservées dans
+        ce navigateur.
+      </p>
+      <div class="workspace">
+        <div class="plan-wrap">
+          <canvas
+            id="plan"
+            tabindex="0"
+            role="img"
+            aria-label="Plan des disques au sol. Sélectionnez un disque à la souris puis réglez ses coordonnées dans le panneau."
+          ></canvas>
+          <p class="plan-key">1 carreau = 10 cm · disque Ø 8 cm · origine en haut à gauche</p>
+        </div>
+        <aside class="panel editor-tools">
+          <h2>Ajouter un disque</h2>
+          <div id="palette" class="palette"></div>
+          <div id="selection" hidden>
+            <h2>Disque sélectionné</h2>
+            <p id="selectedColor"></p>
+            <label>Position horizontale X (cm)<input id="padX" type="number" step="1" /></label
+            ><label>Position verticale Y (cm)<input id="padY" type="number" step="1" /></label
+            ><button id="removePad" class="secondary" type="button">Supprimer ce disque</button>
+          </div>
+          <label class="check"
+            ><input id="snap" type="checkbox" checked /> Placement au centimètre près</label
+          >
+          <p id="padCount" class="hint"></p>
+        </aside>
+      </div>
+      <p id="editorError" class="error" role="alert"></p>
+      <div class="actions">
+        <button id="validatePlan" type="button">Valider le plan et afficher les pieds</button>
+      </div>
+    </main>
+    <section id="game" class="game" hidden aria-label="Combinaison d’appuis">
+      <header>
+        <div><strong>Appuis colorés</strong><small id="gameMode"></small></div>
+        <div class="toolbar">
+          <button id="editPlan" class="secondary" type="button" hidden>Modifier le plan (E)</button
+          ><button id="fullscreen" class="secondary" type="button">Plein écran</button
+          ><button id="gameMenu" class="secondary" type="button">Réglages (M)</button>
+        </div>
+      </header>
+      <div id="stage">
+        <canvas
+          id="board"
+          role="img"
+          aria-label="Deux plantes de pieds avec zones colorées, G pour gauche et D pour droite"
+        ></canvas>
+      </div>
+      <footer>
+        <p id="phaseHint" role="status"></p>
+        <button id="toggle" type="button">Masquer · Espace</button>
+      </footer>
+    </section>
+    <script src="./test-shell.js"></script>
+    <script type="module" src="./appuis-colores.js"></script>
+  </body>
+</html>

@@ -30,6 +30,7 @@ export function tableLayout(count, width, height) {
   const cellWidth = (width - padding * 2) / columns;
   const cellHeight = (height - padding * 2) / rows;
   const unit = Math.min(cellWidth, cellHeight);
+  const cupWidth = Math.min(56, unit * 0.4);
   return {
     width,
     height,
@@ -37,29 +38,148 @@ export function tableLayout(count, width, height) {
     rows,
     cellWidth,
     cellHeight,
-    cupWidth: Math.min(56, unit * 0.4),
-    arc: Math.min(44, unit * 0.25),
-    slots: Array.from({ length: count }, (_, slot) => ({
-      x: padding + ((slot % columns) + 0.5) * cellWidth,
-      y: padding + (Math.floor(slot / columns) + 0.7) * cellHeight,
-    })),
+    cupWidth,
+    separationX: cupWidth * 1.4,
+    separationY: cupWidth * 2.1 + 8,
+    bounds: {
+      left: padding + cupWidth * 0.65,
+      right: width - padding - cupWidth * 0.65,
+      top: padding + cupWidth * 1.65,
+      bottom: height - padding - Math.max(22, cupWidth * 0.85),
+    },
   };
 }
 
-function pairsFor(layout, count, axis, parity) {
-  const pairs = [];
-  for (let row = 0; row < layout.rows; row++) {
-    for (let col = 0; col < layout.columns; col++) {
-      const a = row * layout.columns + col;
-      if (a >= count) continue;
-      const b = axis === "horizontal" ? a + 1 : a + layout.columns;
-      const coordinate = axis === "horizontal" ? col : row;
-      if (coordinate % 2 !== parity || b >= count) continue;
-      if (axis === "horizontal" && col + 1 >= layout.columns) continue;
-      pairs.push([a, b]);
+function freeMotion(count, layout, tuning, random) {
+  // Les distances sont adaptées à la silhouette des gobelets, plus haute que large.
+  const sx = layout.separationX,
+    sy = layout.separationY;
+  const bounds = {
+    left: layout.bounds.left / sx,
+    right: layout.bounds.right / sx,
+    top: layout.bounds.top / sy,
+    bottom: layout.bounds.bottom / sy,
+  };
+  const particles = [];
+  const speed = 2.1 / tuning.swapDuration;
+  for (let id = 0; id < count; id++) {
+    let best,
+      clearance = -1;
+    // Dispersion irrégulière : aucun point d'arrivée ou de départ imposé par une grille.
+    for (let attempt = 0; attempt < 160; attempt++) {
+      const point = {
+        x: bounds.left + random() * (bounds.right - bounds.left),
+        y: bounds.top + random() * (bounds.bottom - bounds.top),
+      };
+      const distance = particles.length
+        ? Math.min(...particles.map((other) => Math.hypot(point.x - other.x, point.y - other.y)))
+        : random();
+      if (distance > clearance) {
+        best = point;
+        clearance = distance;
+      }
     }
+    const angle = random() * Math.PI * 2;
+    particles.push({
+      ...best,
+      angle,
+      turn: (random() - 0.5) * 1.8,
+      turnAt: random() * tuning.swapDuration,
+      pace: 0.8 + random() * 0.4,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+    });
   }
-  return pairs;
+  const steps = Math.ceil(tuning.duration * Math.max(90, speed * 18));
+  const dt = tuning.duration / steps;
+  const snapshot = () => particles.flatMap((cup) => [cup.x * sx, cup.y * sy]);
+  const frames = [snapshot()];
+  for (let frame = 1; frame <= steps; frame++) {
+    const time = frame * dt;
+    const envelope = smooth(time / 0.4) * smooth((tuning.duration - time) / 0.8);
+    for (const cup of particles) {
+      if (time >= cup.turnAt) {
+        cup.turn = (random() - 0.5) * 1.8;
+        cup.turnAt = time + tuning.swapDuration * (0.65 + random() * 1.2);
+      }
+      cup.angle += (cup.turn * dt) / tuning.swapDuration;
+      const follow = Math.min(1, (dt * 3) / tuning.swapDuration);
+      cup.vx += (Math.cos(cup.angle) * speed * cup.pace - cup.vx) * follow;
+      cup.vy += (Math.sin(cup.angle) * speed * cup.pace - cup.vy) * follow;
+    }
+    // Anticiper les voisins adoucit les croisements ; aucun gobelet n'a de partenaire attitré.
+    for (let a = 0; a < count; a++) {
+      for (let b = a + 1; b < count; b++) {
+        const first = particles[a],
+          second = particles[b];
+        const dx = second.x - first.x,
+          dy = second.y - first.y,
+          distance = Math.hypot(dx, dy);
+        if (distance >= 1.5 || distance < 1e-9) continue;
+        const push = ((1.5 - distance) * speed * speed * dt) / distance;
+        first.vx -= dx * push;
+        first.vy -= dy * push;
+        second.vx += dx * push;
+        second.vy += dy * push;
+      }
+    }
+    for (const cup of particles) {
+      const limit = Math.max(1, Math.hypot(cup.vx, cup.vy) / (speed * 1.3));
+      cup.vx /= limit;
+      cup.vy /= limit;
+      cup.x += cup.vx * dt * envelope;
+      cup.y += cup.vy * dt * envelope;
+    }
+    // Garder les silhouettes distinctes, même lorsque beaucoup de gobelets se croisent.
+    for (let pass = 0; pass < 6; pass++) {
+      for (const cup of particles) {
+        const x = clamp(cup.x, bounds.left, bounds.right),
+          y = clamp(cup.y, bounds.top, bounds.bottom);
+        if (x !== cup.x) {
+          cup.vx = (x === bounds.left ? 1 : -1) * Math.abs(cup.vx);
+          cup.angle = Math.atan2(cup.vy, cup.vx);
+        }
+        if (y !== cup.y) {
+          cup.vy = (y === bounds.top ? 1 : -1) * Math.abs(cup.vy);
+          cup.angle = Math.atan2(cup.vy, cup.vx);
+        }
+        cup.x = x;
+        cup.y = y;
+      }
+      for (let a = 0; a < count; a++) {
+        for (let b = a + 1; b < count; b++) {
+          const first = particles[a],
+            second = particles[b];
+          const dx = second.x - first.x,
+            dy = second.y - first.y,
+            distance = Math.hypot(dx, dy);
+          if (distance >= 1.08) continue;
+          const nx = distance > 1e-9 ? dx / distance : 1,
+            ny = distance > 1e-9 ? dy / distance : 0;
+          const push = (1.08 - distance) / 2;
+          first.x -= nx * push;
+          first.y -= ny * push;
+          second.x += nx * push;
+          second.y += ny * push;
+          const closing = (second.vx - first.vx) * nx + (second.vy - first.vy) * ny;
+          if (closing < 0) {
+            first.vx += nx * closing;
+            first.vy += ny * closing;
+            second.vx -= nx * closing;
+            second.vy -= ny * closing;
+            first.angle = Math.atan2(first.vy, first.vx);
+            second.angle = Math.atan2(second.vy, second.vx);
+          }
+        }
+      }
+    }
+    for (const cup of particles) {
+      cup.x = clamp(cup.x, bounds.left, bounds.right);
+      cup.y = clamp(cup.y, bounds.top, bounds.bottom);
+    }
+    frames.push(snapshot());
+  }
+  return { frames, frameDuration: dt };
 }
 
 export function makeRound({ balls, cups, level }, width, height, random = Math.random) {
@@ -74,43 +194,11 @@ export function makeRound({ balls, cups, level }, width, height, random = Math.r
   const ids = Array.from({ length: cups }, (_, id) => id);
   const occupied = new Set(shuffle(ids, random).slice(0, balls));
   const containers = ids.map((id) => ({ id, hasBall: occupied.has(id) }));
-  const batches = [];
-  let order = [...ids];
-  // Répartir les changements sur toute la durée : aucun mouvement coupé à la fin.
-  const batchCount = Math.ceil(tuning.duration / tuning.swapDuration);
-  const batchDuration = tuning.duration / batchCount;
-  // La vitesse change à chaque niveau, même lorsque le nombre d'échanges reste identique.
-  const motionDuration = batchDuration * 0.75 + tuning.swapDuration * 0.1;
-  for (let index = 0; index < batchCount; index++) {
-    let axis =
-      index < 2 || layout.rows === 1 ? "horizontal" : random() < 0.5 ? "horizontal" : "vertical";
-    let parity = index < 2 ? index % 2 : random() < 0.5 ? 0 : 1;
-    if (index === 2 && layout.rows > 1) {
-      axis = "vertical";
-      parity = (layout.rows - 2) % 2;
-    }
-    let pairs = pairsFor(layout, cups, axis, parity);
-    if (!pairs.length) pairs = pairsFor(layout, cups, axis, 1 - parity);
-    if (!pairs.length) pairs = pairsFor(layout, cups, "horizontal", 0);
-    const before = [...order];
-    const moves = pairs.flatMap(([a, b]) => {
-      const returns = random() < 0.25;
-      if (!returns) [order[a], order[b]] = [order[b], order[a]];
-      return [
-        { cupId: before[a], from: a, to: b, side: 1, returns },
-        { cupId: before[b], from: b, to: a, side: -1, returns },
-      ];
-    });
-    batches.push({
-      start: index * batchDuration,
-      end: (index + 1) * batchDuration,
-      motionStart: index * batchDuration + (batchDuration - motionDuration) / 2,
-      motionEnd: index * batchDuration + (batchDuration + motionDuration) / 2,
-      before,
-      after: [...order],
-      moves,
-    });
-  }
+  const motion = freeMotion(cups, layout, tuning, random);
+  const final = motion.frames.at(-1);
+  const order = [...ids].sort(
+    (a, b) => final[a * 2 + 1] - final[b * 2 + 1] || final[a * 2] - final[b * 2],
+  );
   return {
     ...layout,
     balls,
@@ -118,7 +206,7 @@ export function makeRound({ balls, cups, level }, width, height, random = Math.r
     level,
     duration: tuning.duration,
     containers,
-    batches,
+    ...motion,
     initialOrder: ids,
     finalOrder: order,
     answers: order.flatMap((id, slot) => (occupied.has(id) ? [slot + 1] : [])),
@@ -127,31 +215,16 @@ export function makeRound({ balls, cups, level }, width, height, random = Math.r
 
 /** La balle appartient à un gobelet immuable, jamais à un emplacement de la table. */
 export function cupPositions(round, time) {
-  const t = clamp(time, 0, round.duration);
-  const batch = round.batches.find((item) => t < item.end) || round.batches.at(-1);
-  const progress = smooth((t - batch.motionStart) / (batch.motionEnd - batch.motionStart));
-  const byCup = new Map(batch.moves.map((move) => [move.cupId, move]));
-  return round.containers.map((container) => {
-    const move = byCup.get(container.id);
-    const initial = round.slots[batch.before.indexOf(container.id)];
-    if (!move) return { ...container, x: initial.x, y: initial.y };
-    // Certains échanges amorcés reviennent sur place : même deux gobelets restent imprévisibles.
-    const travel = move.returns ? 0.5 * Math.sin(Math.PI * progress) ** 2 : progress;
-    const from = round.slots[move.from],
-      to = round.slots[move.to];
-    const dx = to.x - from.x,
-      dy = to.y - from.y,
-      length = Math.hypot(dx, dy);
-    // Le même vecteur normal pour les deux gobelets les fait passer de part et d'autre.
-    const normal =
-      move.side === 1 ? { x: -dy / length, y: dx / length } : { x: dy / length, y: -dx / length };
-    const arc = Math.sin(Math.PI * travel) * round.arc * move.side;
-    return {
-      ...container,
-      x: from.x + dx * travel + normal.x * arc,
-      y: from.y + dy * travel + normal.y * arc,
-    };
-  });
+  const frame = clamp(time / round.frameDuration, 0, round.frames.length - 1);
+  const index = Math.floor(frame),
+    progress = frame - index;
+  const before = round.frames[index],
+    after = round.frames[Math.min(index + 1, round.frames.length - 1)];
+  return round.containers.map((container, id) => ({
+    ...container,
+    x: before[id * 2] + (after[id * 2] - before[id * 2]) * progress,
+    y: before[id * 2 + 1] + (after[id * 2 + 1] - before[id * 2 + 1]) * progress,
+  }));
 }
 
 export function formatAnswer(text, caret = text.length) {

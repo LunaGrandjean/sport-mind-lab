@@ -99,8 +99,8 @@ describe("Anticipation : passages au centre", () => {
   test("chaque direction et chaque courbe passe exactement au centre au temps prévu", () => {
     for (const direction of Object.keys(DIRECTIONS)) {
       const trial = makeCrossings({ ...settings, direction }, 1000, 600, seeded(23));
-      expect(trial.balls[0].duration).toBe(4);
-      expect(trial.balls[0].centerAt).toBe(2);
+      expect(trial.balls[0].duration).toBeGreaterThanOrEqual(4 - 1e-10);
+      expect(trial.balls[0].centerAt).toBeCloseTo(trial.balls[0].duration / 2, 8);
       trial.balls.forEach((ball, index) => {
         expect(ball.startAt).toBe(index * 2);
         expect(distance(crossingPosition(trial, ball, ball.centerAt)!, trial.center)).toBeLessThan(
@@ -202,6 +202,40 @@ describe("Anticipation : passages au centre", () => {
       }
     }
     expect(feints).toBeGreaterThan(100);
+  });
+
+  test("les retours au centre conservent la vitesse du niveau sans accélération pour rattraper le détour", () => {
+    let checked = 0;
+    for (const direction of Object.keys(DIRECTIONS)) {
+      for (const level of [1, 50, 500]) {
+        const trial = makeCrossings(
+          { ...settings, count: 20, direction, level, avoid: true },
+          1200,
+          650,
+          seeded(23),
+        );
+        expect(trial.endAt).toBeGreaterThan(
+          Math.max(...trial.balls.map((ball) => ball.startAt + ball.duration)),
+        );
+        for (const ball of trial.balls.filter((item) => item.lateReturn)) {
+          checked++;
+          const expectedSpeed = distance(ball.start, ball.end) / difficulty(level).duration;
+          const interval = ball.duration / 2000;
+          for (let sample = 1; sample <= 2000; sample++) {
+            const time = ball.startAt + sample * interval;
+            const actualSpeed =
+              distance(
+                crossingPosition(trial, ball, time - interval)!,
+                crossingPosition(trial, ball, time)!,
+              ) / interval;
+            expect(actualSpeed).toBeLessThanOrEqual(expectedSpeed * 1.00001);
+            expect(actualSpeed).toBeGreaterThan(expectedSpeed * 0.98);
+          }
+          expect(scorePress(trial, ball.centerAt).perfect).toBe(true);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100);
   });
 });
 

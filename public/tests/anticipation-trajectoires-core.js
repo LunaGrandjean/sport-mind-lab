@@ -204,7 +204,7 @@ export function makeCrossings(settings, width, height, random = Math.random) {
     const dx = end.x - start.x,
       dy = end.y - start.y,
       length = Math.hypot(dx, dy);
-    return {
+    const ball = {
       id: index + 1,
       start,
       end,
@@ -222,20 +222,28 @@ export function makeCrossings(settings, width, height, random = Math.random) {
           : 0,
       avoidance: between(0.16, 0.23, random) * Math.min(width, height) * (random() < 0.5 ? -1 : 1),
     };
+    // Parcourir le détour à la vitesse du niveau, au lieu de le comprimer avant le centre.
+    const path = Array.from({ length: 513 }, (_, sample) => crossingPathPoint(ball, sample / 512));
+    const distances = [0];
+    for (let sample = 1; sample < path.length; sample++)
+      distances.push(distances[sample - 1] + distance(path[sample - 1], path[sample]));
+    const speed = length / calibration.duration;
+    ball.path = path;
+    ball.distances = distances;
+    ball.duration = distances.at(-1) / speed;
+    ball.centerAt = ball.startAt + distances[256] / speed;
+    return ball;
   });
   return {
     mode: 2,
     ...world,
     level: settings.level,
     balls,
-    endAt: balls.at(-1).startAt + calibration.duration + 0.3,
+    endAt: Math.max(...balls.map((ball) => ball.startAt + ball.duration)) + 0.3,
   };
 }
 
-export function crossingPosition(trial, ball, time) {
-  const raw = (time - ball.startAt) / ball.duration;
-  if (raw < -1e-9 || raw > 1 + 1e-9) return null;
-  const fraction = clamp(raw, 0, 1);
+function crossingPathPoint(ball, fraction) {
   const progress = ball.bend ? fraction + 0.065 * Math.sin(2 * Math.PI * fraction) : fraction;
   const curve = ball.bend * Math.sin(Math.PI * progress) * Math.sin(2 * Math.PI * progress);
   // Une fausse sortie reste déviée jusqu'à l'approche du centre, puis revient sans saut.
@@ -243,7 +251,7 @@ export function crossingPosition(trial, ball, time) {
     ? Math.sign(ball.bend || ball.avoidance) *
       Math.abs(ball.avoidance) *
       smooth((progress - 0.14) / 0.12) *
-      smooth((0.5 - progress) / 0.065)
+      smooth((0.5 - progress) / 0.16)
     : 0;
   const evade = ball.crosses
     ? 0
@@ -254,6 +262,24 @@ export function crossingPosition(trial, ball, time) {
   return {
     x: lerp(ball.start.x, ball.end.x, progress) + ball.perpendicular.x * (curve + evade + feint),
     y: lerp(ball.start.y, ball.end.y, progress) + ball.perpendicular.y * (curve + evade + feint),
+  };
+}
+
+export function crossingPosition(trial, ball, time) {
+  const raw = (time - ball.startAt) / ball.duration;
+  if (raw < -1e-9 || raw > 1 + 1e-9) return null;
+  const travelled = clamp(raw, 0, 1) * ball.distances.at(-1);
+  let low = 0,
+    high = ball.distances.length - 1;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (ball.distances[middle] < travelled) low = middle;
+    else high = middle;
+  }
+  const progress = (travelled - ball.distances[low]) / (ball.distances[high] - ball.distances[low]);
+  return {
+    x: lerp(ball.path[low].x, ball.path[high].x, progress),
+    y: lerp(ball.path[low].y, ball.path[high].y, progress),
   };
 }
 

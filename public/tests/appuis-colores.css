@@ -1,0 +1,370 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: #f2f7f8;
+  color: #183748;
+  font:
+    16px "Segoe UI",
+    Arial,
+    sans-serif;
+}
+button,
+input {
+  font: inherit;
+}
+button {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-weight: 650;
+  cursor: pointer;
+  background: #176d78;
+  color: white;
+}
+button:hover {
+  filter: brightness(0.95);
+}
+button.secondary {
+  color: #244755;
+  background: #fff;
+  border: 1px solid #bacdd3;
+}
+button:focus-visible,
+input:focus-visible,
+canvas:focus-visible {
+  outline: 3px solid #e6aa30;
+  outline-offset: 3px;
+}
+input[type="number"] {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #bbcdd3;
+  border-radius: 8px;
+  color: #183748;
+  background: white;
+}
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: #176d78;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.page {
+  max-width: 1060px;
+  margin: auto;
+  padding: 30px 24px;
+}
+.wide {
+  max-width: 1400px;
+}
+.panel {
+  padding: 28px;
+  background: white;
+  border: 1px solid #dae5e8;
+  border-radius: 20px;
+  box-shadow: 0 12px 35px #12374e08;
+}
+h1 {
+  font-size: clamp(27px, 4vw, 36px);
+  margin: 5px 0 15px;
+}
+h2 {
+  font-size: 18px;
+  margin: 12px 0;
+}
+.eyebrow {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #217d80;
+  margin: 0;
+}
+.intro {
+  color: #4b6570;
+  line-height: 1.6;
+  margin: 0 0 24px;
+}
+.hint,
+small {
+  font-size: 13px;
+  color: #506a75;
+  line-height: 1.6;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 24px 0;
+}
+legend {
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.modes {
+  display: grid;
+  gap: 12px;
+}
+.modes label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid #d6e3e7;
+  padding: 15px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.modes label:has(input:checked) {
+  background: #edf8f7;
+  border-color: #579a99;
+}
+.modes strong,
+.modes small {
+  display: block;
+}
+.modes small {
+  margin-top: 5px;
+}
+.color-options {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.color-options label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 11px;
+  background: #f4f7f8;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.swatch {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1px solid #0002;
+  flex-shrink: 0;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.fields label,
+.editor-tools label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+}
+.instructions {
+  padding: 18px;
+  background: #eef6f7;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 22px 0 10px;
+}
+.error {
+  color: #a62339;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 1em;
+}
+.error:empty {
+  display: none;
+}
+.editor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 22px;
+}
+.plan-wrap {
+  min-width: 0;
+}
+#plan {
+  display: block;
+  width: 100%;
+  height: clamp(380px, 65vh, 720px);
+  background: #f6f9fa;
+  border: 1px solid #c5d6db;
+  border-radius: 14px;
+  touch-action: none;
+  cursor: grab;
+}
+#plan:active {
+  cursor: grabbing;
+}
+.plan-key {
+  font-size: 12px;
+  text-align: center;
+  color: #506a75;
+}
+.editor-tools {
+  padding: 20px;
+}
+.palette {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.palette button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 9px;
+  background: #f3f7f8;
+  color: #183748;
+  font-size: 13px;
+}
+.editor-tools label {
+  margin: 12px 0;
+}
+.editor-tools .check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.editor-tools button {
+  width: 100%;
+}
+#selection {
+  margin-top: 25px;
+  border-top: 1px solid #dce5e8;
+}
+body.running {
+  overflow: hidden;
+}
+.game {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: #f6f9fa;
+}
+.game header,
+.game footer {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  background: #fff;
+}
+.game header {
+  border-bottom: 1px solid #dce5e8;
+  min-height: 76px;
+}
+.game header strong,
+.game header small {
+  display: block;
+}
+.game footer {
+  border-top: 1px solid #dce5e8;
+  min-height: 80px;
+}
+.game footer p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.toolbar {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.toolbar button {
+  font-size: 12px;
+  padding: 9px 11px;
+}
+#stage {
+  min-width: 0;
+  min-height: 0;
+}
+#board {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (max-width: 700px) {
+  .page {
+    padding: 18px 12px;
+  }
+  .panel {
+    padding: 20px 16px;
+  }
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-tools {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .palette {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #plan {
+    height: 440px;
+  }
+  .game header,
+  .game footer {
+    padding: 10px;
+    gap: 10px;
+  }
+  .game footer {
+    flex-wrap: wrap;
+  }
+  .game footer button {
+    width: 100%;
+  }
+  .game header > div:first-child {
+    min-width: 0;
+  }
+  .game header small {
+    font-size: 11px;
+  }
+  .toolbar {
+    gap: 5px;
+  }
+  .toolbar button {
+    padding: 7px;
+    font-size: 11px;
+  }
+  .game header strong {
+    font-size: 15px;
+  }
+  .color-options {
+    gap: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}
