@@ -1,14 +1,5 @@
+import { FIGURE_POINTS, curveControl, snapPoint, assessTrace } from "./memoire-liaisons-trace.js";
 const SVG_NS = "http://www.w3.org/2000/svg";
-// Six points périphériques et un centre, fixes pour tous les niveaux et phases.
-const FIGURE_POINTS = Object.freeze([
-  { x: 500, y: 100, color: "#c14681" },
-  { x: 760, y: 250, color: "#2478bd" },
-  { x: 760, y: 550, color: "#719e43" },
-  { x: 500, y: 700, color: "#c52e4d" },
-  { x: 240, y: 550, color: "#7c4392" },
-  { x: 240, y: 250, color: "#db702f" },
-  { x: 500, y: 400, color: "#e2b81e" },
-].map(point => Object.freeze(point)));
 
 const LOCAL_LINKS = [
   ...Array.from({ length: 6 }, (_, i) => [i, (i + 1) % 6]),
@@ -21,7 +12,7 @@ const FIGURE_LEVELS = {
   medium: { label: "Moyen", min: 9, max: 11, longLinks: 2, pool: [...LOCAL_LINKS, ...CROSS_LINKS] },
   hard: { label: "Difficile", min: 10, max: 12, longLinks: 4, pool: [...LOCAL_LINKS, ...CROSS_LINKS, ...OPPOSITE_LINKS] },
 };
-const appState = { phase: "menu", difficulty: "easy", exposure: 5, trial: 0, token: 0, figure: [] };
+export const appState = { phase: "menu", difficulty: "easy", exposure: 5, trial: 0, token: 0, figure: [], feedback: false, strokes: [], active: [], cursor: null, assessment: null, modelOnly: false };
 const previousFigures = new Map();
 let transitionTimer = null;
 
@@ -30,6 +21,14 @@ const exerciseElement = document.getElementById("exercise");
 const boardElement = document.getElementById("board");
 const difficultyInput = document.getElementById("difficulty");
 const exposureInput = document.getElementById("exposure");
+const feedbackInput = document.getElementById("traceFeedback");
+const traceTools = document.getElementById("traceTools");
+const traceHelp = document.getElementById("traceHelp");
+const traceLegend = document.getElementById("traceLegend");
+const finishButton = document.getElementById("finishTrace");
+const undoButton = document.getElementById("undoTrace");
+const clearButton = document.getElementById("clearTrace");
+const modelButton = document.getElementById("modelOnly");
 
 function shuffled(items) {
   const result = [...items];
@@ -142,8 +141,7 @@ function renderFigure(svg, links, colored = true) {
   for (const link of links) {
     const a = FIGURE_POINTS[link.a], b = FIGURE_POINTS[link.b];
     if (link.curved) {
-      const cx = Math.max(65, Math.min(935, (a.x + b.x) / 2 - (b.y - a.y) * link.bend));
-      const cy = Math.max(65, Math.min(735, (a.y + b.y) / 2 + (b.x - a.x) * link.bend));
+      const { x: cx, y: cy } = curveControl(link);
       lines.appendChild(svgElement("path", { d: `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}` }));
     } else {
       lines.appendChild(svgElement("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
@@ -154,6 +152,85 @@ function renderFigure(svg, links, colored = true) {
     cx: point.x, cy: point.y, r: 24, fill: colored ? point.color : "#000000", stroke: "#ffffff", "stroke-width": 6,
   })));
   svg.replaceChildren(lines, dots);
+}
+
+function allStrokes() {
+  return [...appState.strokes, ...(appState.active.length > 1 ? [appState.active] : [])];
+}
+function traceLine(points, attributes = {}) {
+  return svgElement("polyline", { points: points.map((point) => `${point.x},${point.y}`).join(" "), fill: "none", stroke: "#1477bc", "stroke-width": 10, "stroke-linecap": "round", "stroke-linejoin": "round", ...attributes });
+}
+function updateTraceTools() {
+  const recall = appState.phase === "recall", correction = appState.phase === "correction";
+  traceTools.hidden = !appState.feedback;
+  traceTools.style.visibility = recall || correction ? "visible" : "hidden";
+  for (const button of [finishButton, undoButton, clearButton]) button.hidden = !recall;
+  modelButton.hidden = !correction;
+  finishButton.disabled = appState.active.length < 1;
+  undoButton.disabled = !appState.active.length && !appState.strokes.length;
+  clearButton.disabled = undoButton.disabled;
+  modelButton.textContent = appState.modelOnly ? "Voir la comparaison" : "Voir le modèle seul";
+  modelButton.setAttribute("aria-pressed", String(appState.modelOnly));
+  if (recall) {
+    traceHelp.textContent = "Reliez les points par clics. Cliquez librement pour suivre une courbe. Terminez le trait avant de repartir ailleurs.";
+    traceLegend.textContent = "Tracé bleu · Alt + clic : sans aimantation · Ctrl/Cmd + Z : annuler le dernier clic.";
+  } else if (correction && appState.assessment) {
+    const result = appState.assessment;
+    traceHelp.textContent = `${result.found} liaison(s) retrouvée(s) sur ${result.total} · ${result.total - result.found} à compléter · ${result.extraStrokes} tracé(s) avec écart.`;
+    traceLegend.textContent = appState.modelOnly ? "Modèle d’origine. Revenez à la comparaison pour revoir vos tracés." : "Vert : retrouvés · Rouge : écarts · Orange pointillé : manquants. Une marge est admise pour les courbes approchées par plusieurs clics.";
+  }
+}
+function renderRecall() {
+  renderFigure(boardElement, [], false);
+  if (!appState.feedback) return;
+  const layer = svgElement("g", { "data-layer": "user-traces", "pointer-events": "none" });
+  for (const stroke of allStrokes()) layer.append(traceLine(stroke));
+  const last = appState.active.at(-1);
+  if (last && appState.cursor) layer.append(traceLine([last, appState.cursor], { "stroke-dasharray": "12 12", opacity: 0.55 }));
+  if (last) layer.append(svgElement("circle", { cx: last.x, cy: last.y, r: last.node === undefined ? 12 : 32, fill: last.node === undefined ? "#ffffff" : "none", stroke: "#1477bc", "stroke-width": 5 }));
+  const waypoints = svgElement("g", { "data-layer": "waypoints", fill: "#ffffff", stroke: "#1477bc", "stroke-width": 4, "pointer-events": "none" });
+  for (const stroke of [...appState.strokes, appState.active]) for (const point of stroke) if (point.node === undefined) waypoints.append(svgElement("circle", { cx: point.x, cy: point.y, r: 8 }));
+  boardElement.insertBefore(layer, boardElement.lastChild);boardElement.insertBefore(waypoints, boardElement.lastChild);
+  updateTraceTools();
+}
+function renderComparison() {
+  renderFigure(boardElement, appState.figure);
+  if (!appState.feedback || appState.modelOnly) return;
+  const expected = boardElement.querySelector('[data-layer="links"]');
+  expected.setAttribute("stroke", "#c8d1d9");expected.setAttribute("stroke-width", "6");
+  const layer = svgElement("g", { "data-layer": "comparison", "pointer-events": "none" });
+  for (const [parts, color, dash] of [[appState.assessment.correct, "#178045", ""], [appState.assessment.wrong, "#cc3348", ""], [appState.assessment.missing, "#c27a07", "12 10"]]) {
+    let d = "", previous = null;
+    for (const { a, b } of parts) {
+      if (!previous || Math.hypot(previous.x - a.x, previous.y - a.y) > 0.01) d += `M ${a.x} ${a.y} `;
+      d += `L ${b.x} ${b.y} `;previous = b;
+    }
+    const path = svgElement("path", { d, fill: "none", stroke: color, "stroke-width": 11, "stroke-linecap": "round", "stroke-linejoin": "round" });
+    if (dash) path.setAttribute("stroke-dasharray", dash);
+    layer.append(path);
+  }
+  boardElement.insertBefore(layer, boardElement.lastChild);
+}
+function finishTrace() {
+  if (appState.phase !== "recall" || !appState.feedback) return;
+  if (appState.active.length > 1) appState.strokes.push(appState.active);
+  appState.active = [];appState.cursor = null;renderRecall();
+}
+function undoTrace() {
+  if (appState.phase !== "recall" || !appState.feedback) return;
+  if (!appState.active.length && appState.strokes.length) appState.active = appState.strokes.pop();
+  appState.active.pop();appState.cursor = null;renderRecall();
+}
+function clearTrace() {
+  if (appState.phase !== "recall" || !appState.feedback) return;
+  appState.active = [];appState.strokes = [];appState.cursor = null;renderRecall();
+}
+function boardPoint(event) {
+  const matrix = boardElement.getScreenCTM();
+  if (!matrix) return null;
+  const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+  if (point.x < 0 || point.x > 1000 || point.y < 0 || point.y > 800) return null;
+  return event.altKey ? { x: point.x, y: point.y } : snapPoint(point);
 }
 
 function cancelTrial() {
@@ -171,18 +248,28 @@ function setPhase(phase) {
   document.getElementById("phaseLabel").textContent = labels[phase];
   document.getElementById("phaseHint").textContent = hints[phase];
   boardElement.setAttribute("aria-label", phase === "recall" ? "Sept points noirs fixes, sans liaisons" : phase === "correction" ? "Correction : figure colorée et liaisons d’origine" : "Figure colorée à mémoriser");
+  if (appState.feedback && phase === "recall") {
+    document.getElementById("phaseHint").textContent = "Tracez la reproduction au clic · Entrée : comparer les tracés.";
+    boardElement.setAttribute("aria-label", "Sept points noirs fixes. Cliquez pour tracer les liaisons et ajoutez des points intermédiaires libres pour les courbes.");
+  }
+  if (appState.feedback && phase === "correction") boardElement.setAttribute("aria-label", "Comparaison des tracés : portions retrouvées, écarts et liaisons manquantes.");
+  boardElement.classList.toggle("trace-enabled", appState.feedback && phase === "recall");
+  updateTraceTools();
 }
 
 function showCorrection() {
   if (appState.phase !== "recall") return;
+  appState.cursor = null;
+  if (appState.feedback) appState.assessment = assessTrace(appState.figure, allStrokes());
   cancelTrial();
-  renderFigure(boardElement, appState.figure);
+  renderComparison();
   setPhase("correction");
 }
 
 function launchFigure() {
   cancelTrial();
   const token = appState.token;
+  appState.strokes = [];appState.active = [];appState.cursor = null;appState.assessment = null;appState.modelOnly = false;
   appState.figure = newFigure(appState.difficulty);
   appState.trial++;
   renderFigure(boardElement, appState.figure);
@@ -195,7 +282,7 @@ function launchFigure() {
     boardElement.replaceChildren();
     transitionTimer = setTimeout(() => {
       if (token !== appState.token) return;
-      renderFigure(boardElement, [], false);
+      renderRecall();
       setPhase("recall");
       transitionTimer = null;
     }, 3000);
@@ -205,6 +292,8 @@ function launchFigure() {
 function startExercise() {
   appState.difficulty = difficultyInput.value;
   appState.exposure = Number(exposureInput.value);
+  appState.feedback = feedbackInput.checked;
+  exerciseElement.classList.toggle("with-trace", appState.feedback);
   appState.trial = 0;
   menuElement.hidden = true;
   exerciseElement.hidden = false;
@@ -218,6 +307,7 @@ function startExercise() {
 function returnToMenu() {
   cancelTrial();
   appState.phase = "menu";
+  appState.strokes = [];appState.active = [];appState.cursor = null;appState.assessment = null;
   boardElement.replaceChildren();
   exerciseElement.hidden = true;
   menuElement.hidden = false;
@@ -245,8 +335,34 @@ function updatePreview() {
 document.getElementById("startExercise").addEventListener("click", startExercise);
 document.getElementById("nextFigure").addEventListener("click", launchFigure);
 document.getElementById("returnMenu").addEventListener("click", returnToMenu);
+finishButton.addEventListener("click", finishTrace);
+undoButton.addEventListener("click", undoTrace);
+clearButton.addEventListener("click", clearTrace);
+modelButton.addEventListener("click", () => {
+  if (appState.phase !== "correction") return;
+  appState.modelOnly = !appState.modelOnly;renderComparison();updateTraceTools();
+});
+boardElement.addEventListener("pointerdown", (event) => {
+  if (!appState.feedback || appState.phase !== "recall" || event.button !== 0 || !event.isPrimary) return;
+  const point = boardPoint(event);if (!point) return;
+  event.preventDefault();
+  const previous = appState.active.at(-1);
+  if (previous && Math.hypot(point.x - previous.x, point.y - previous.y) < 12) { finishTrace();return; }
+  appState.active.push(point);appState.cursor = null;renderRecall();
+});
+boardElement.addEventListener("pointermove", (event) => {
+  if (!appState.feedback || appState.phase !== "recall" || !appState.active.length) return;
+  appState.cursor = boardPoint(event);renderRecall();
+});
+boardElement.addEventListener("pointerleave", () => {
+  if (appState.phase !== "recall" || !appState.feedback) return;
+  appState.cursor = null;renderRecall();
+});
 difficultyInput.addEventListener("change", updatePreview);
 document.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && appState.feedback && appState.phase === "recall") {
+    event.preventDefault();undoTrace();return;
+  }
   if (event.key === "Enter" || event.code === "Enter" || event.code === "NumpadEnter") {
     if (appState.phase !== "menu") {
       event.preventDefault();

@@ -127,7 +127,7 @@ export const PRACTICE_APPS: HtmlTool[] = [
     htmlPath: "/tests/memoire_des_liaisons.html",
     description: "Figures aléatoires sur sept points fixes, puis reproduction au laser.",
     objective: "Travailler la mémoire visuo-spatiale et la reproduction de liaisons en coordination motrice.",
-    instructions: "Choisir le niveau et la durée. Espace affiche une figure ; après 3 secondes de pause, reproduire les liaisons sur les points noirs. Entrée affiche la correction. M ou Échap revient au menu.",
+    instructions: "Choisir le niveau et la durée. Espace affiche une figure ; après 3 secondes de pause, reproduire les liaisons sur les points noirs. Le tracé par clics est facultatif : points intermédiaires libres pour les courbes, puis Entrée compare les tracés et souligne les écarts et les liaisons manquantes. Sans tracé, Entrée réaffiche le modèle comme avant. M ou Échap revient au menu.",
   },
   {
     id: "lecture-progressive",
