@@ -62,6 +62,7 @@ function freeMotion(count, layout, tuning, random) {
   };
   const particles = [];
   const speed = 2.1 / tuning.swapDuration;
+  const rhythm = clamp(tuning.swapDuration * 0.55, 0.18, 1.1);
   for (let id = 0; id < count; id++) {
     let best,
       clearance = -1;
@@ -86,11 +87,15 @@ function freeMotion(count, layout, tuning, random) {
       turn: (random() - 0.5) * 1.8,
       turnAt: random() * tuning.swapDuration,
       pace: 0.8 + random() * 0.4,
+      paceAt: 0.4 + random() * rhythm,
+      feintAt: 0.5 + random() * rhythm * 1.8,
+      returnAt: Infinity,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
     });
   }
-  const steps = Math.ceil(tuning.duration * Math.max(90, speed * 18));
+  // Échantillonner aussi les accélérations rapides pour éviter de traverser un voisin entre deux images.
+  const steps = Math.ceil(tuning.duration * Math.max(90, speed * 36));
   const dt = tuning.duration / steps;
   const snapshot = () => particles.flatMap((cup) => [cup.x * sx, cup.y * sy]);
   const frames = [snapshot()];
@@ -98,12 +103,40 @@ function freeMotion(count, layout, tuning, random) {
     const time = frame * dt;
     const envelope = smooth(time / 0.4) * smooth((tuning.duration - time) / 0.8);
     for (const cup of particles) {
+      // Chaque gobelet a ses propres horloges : rythme et feintes ne sont pas synchronisés.
+      if (time >= cup.paceAt) {
+        const change = random();
+        cup.pace =
+          change < 0.3
+            ? 0.18 + random() * 0.27
+            : change < 0.75
+              ? 1.25 + random() * 0.65
+              : 0.65 + random() * 0.4;
+        cup.paceAt = time + rhythm * (0.35 + random() * 1.05);
+      }
+      if (time < tuning.duration - 0.8 && (time >= cup.feintAt || time >= cup.returnAt)) {
+        const returning = time >= cup.returnAt;
+        const reverse = returning || random() < 0.55;
+        const turn = reverse
+          ? Math.PI + (random() - 0.5) * 0.3
+          : (1 + random() * 1.3) * (random() < 0.5 ? -1 : 1);
+        cup.angle = Math.atan2(cup.vy, cup.vx) + turn;
+        const magnitude = Math.hypot(cup.vx, cup.vy);
+        cup.vx = Math.cos(cup.angle) * magnitude;
+        cup.vy = Math.sin(cup.angle) * magnitude;
+        // Une amorce peut être annulée peu après, comme une feinte faite à la main.
+        cup.returnAt =
+          !returning && reverse && random() < 0.55
+            ? time + clamp(rhythm * (0.18 + random() * 0.27), 0.12, 0.42)
+            : Infinity;
+        cup.feintAt = time + rhythm * (0.8 + random() * 1.7);
+      }
       if (time >= cup.turnAt) {
         cup.turn = (random() - 0.5) * 1.8;
         cup.turnAt = time + tuning.swapDuration * (0.65 + random() * 1.2);
       }
       cup.angle += (cup.turn * dt) / tuning.swapDuration;
-      const follow = Math.min(1, (dt * 3) / tuning.swapDuration);
+      const follow = Math.min(1, dt / clamp(tuning.swapDuration * 0.08, 0.045, 0.16));
       cup.vx += (Math.cos(cup.angle) * speed * cup.pace - cup.vx) * follow;
       cup.vy += (Math.sin(cup.angle) * speed * cup.pace - cup.vy) * follow;
     }
@@ -124,7 +157,7 @@ function freeMotion(count, layout, tuning, random) {
       }
     }
     for (const cup of particles) {
-      const limit = Math.max(1, Math.hypot(cup.vx, cup.vy) / (speed * 1.3));
+      const limit = Math.max(1, Math.hypot(cup.vx, cup.vy) / (speed * cup.pace * 1.2));
       cup.vx /= limit;
       cup.vy /= limit;
       cup.x += cup.vx * dt * envelope;

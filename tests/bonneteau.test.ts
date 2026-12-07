@@ -112,14 +112,21 @@ describe("Bonneteau", () => {
 
   test("trois gobelets peuvent bouger simultanément sans paire ni retour aux emplacements de départ", () => {
     const round = makeRound({ balls: 1, cups: 3, level: 1 }, 1000, 600, seeded(17));
-    const first = cupPositions(round, 2),
-      second = cupPositions(round, 2.1);
-    const vectors = first.map((cup, index) => ({
-      x: second[index].x - cup.x,
-      y: second[index].y - cup.y,
-    }));
-    expect(vectors.every((v) => Math.hypot(v.x, v.y) > 1)).toBe(true);
-    expect(Math.abs(vectors[0].x * vectors[1].y - vectors[1].x * vectors[0].y)).toBeGreaterThan(1);
+    let independent = false;
+    for (let time = 0.6; time < 9; time += 0.1) {
+      const first = cupPositions(round, time),
+        second = cupPositions(round, time + 0.1);
+      const vectors = first.map((cup, index) => ({
+        x: second[index].x - cup.x,
+        y: second[index].y - cup.y,
+      }));
+      if (
+        vectors.every((v) => Math.hypot(v.x, v.y) > 1) &&
+        Math.abs(vectors[0].x * vectors[1].y - vectors[1].x * vectors[0].y) > 1
+      )
+        independent = true;
+    }
+    expect(independent).toBe(true);
     const initial = cupPositions(round, 0),
       final = cupPositions(round, round.duration);
     for (const cup of final)
@@ -134,6 +141,69 @@ describe("Bonneteau", () => {
         ),
       ),
     ).toBeLessThan(0.1);
+  });
+
+  test("les gobelets changent chacun de rythme et font demi-tour brusquement même loin des bords et des voisins", () => {
+    let mixedRhythms = 0,
+      interiorReversals = 0;
+    const reversalCups = new Set<number>(),
+      reversalTimes = new Map<string, Set<number>>();
+    for (const seed of [9, 17, 42]) {
+      const round = makeRound({ balls: 1, cups: 3, level: 1 }, 1200, 700, seeded(seed));
+      const baseSpeed = 2.1 / calibration(1).swapDuration;
+      const speeds = Array.from({ length: 3 }, () => [] as number[]);
+      for (let time = 0.8; time < round.duration - 1; time += 0.025) {
+        const before = cupPositions(round, time - 0.025),
+          now = cupPositions(round, time),
+          after = cupPositions(round, time + 0.025);
+        const currentSpeeds: number[] = [];
+        for (let id = 0; id < 3; id++) {
+          const vx = (now[id].x - before[id].x) / round.separationX / 0.025,
+            vy = (now[id].y - before[id].y) / round.separationY / 0.025,
+            nx = (after[id].x - now[id].x) / round.separationX / 0.025,
+            ny = (after[id].y - now[id].y) / round.separationY / 0.025;
+          const speed = Math.hypot(vx, vy),
+            nextSpeed = Math.hypot(nx, ny);
+          speeds[id].push(speed);
+          currentSpeeds.push(speed);
+          const awayFromWalls =
+            now[id].x > round.bounds.left + round.separationX * 0.8 &&
+            now[id].x < round.bounds.right - round.separationX * 0.8 &&
+            now[id].y > round.bounds.top + round.separationY * 0.6 &&
+            now[id].y < round.bounds.bottom - round.separationY * 0.6;
+          const awayFromCups = now.every(
+            (cup, index) =>
+              index === id ||
+              Math.hypot(
+                (cup.x - now[id].x) / round.separationX,
+                (cup.y - now[id].y) / round.separationY,
+              ) > 1.8,
+          );
+          if (
+            speed > baseSpeed * 0.3 &&
+            nextSpeed > baseSpeed * 0.3 &&
+            (vx * nx + vy * ny) / (speed * nextSpeed) < -0.6
+          ) {
+            if (awayFromWalls && awayFromCups) interiorReversals++;
+            reversalCups.add(id);
+            const key = `${seed}:${Math.round(time * 10)}`;
+            if (!reversalTimes.has(key)) reversalTimes.set(key, new Set());
+            reversalTimes.get(key)!.add(id);
+          }
+        }
+        if (
+          Math.min(...currentSpeeds) < baseSpeed * 0.6 &&
+          Math.max(...currentSpeeds) > baseSpeed * 1.1
+        )
+          mixedRhythms++;
+      }
+      for (const values of speeds)
+        expect(Math.max(...values)).toBeGreaterThan(Math.min(...values) * 3);
+    }
+    expect(mixedRhythms).toBeGreaterThan(20);
+    expect(interiorReversals).toBeGreaterThan(3);
+    expect(reversalCups.size).toBe(3);
+    expect([...reversalTimes.values()].some((cups) => cups.size === 1)).toBe(true);
   });
 
   test("il reste toujours un gobelet vide et les paramètres invalides sont refusés", () => {
