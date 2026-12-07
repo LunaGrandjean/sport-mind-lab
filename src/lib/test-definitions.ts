@@ -73,7 +73,7 @@ export const PRACTICE_APPS: HtmlTool[] = [
     htmlPath: "/tests/appuis_colores.html",
     description: "Reproduire des appuis colorés : placement libre, fentes ou plan de disques au sol à l’échelle.",
     objective: "Travailler la coordination des appuis, la latéralité et le repérage visuo-spatial.",
-    instructions: "Choisir le mode et les couleurs. Espace masque la combinaison, puis affiche la suivante. En mode 3, placer les disques de 8 cm sur la grille en centimètres et régler la longueur de pied et les limites de position. Aucun score ni correction. M ou Échap : réglages ; F : plein écran ; E : modifier le plan.",
+    instructions: "Choisir le mode et les couleurs. Espace masque la combinaison, puis affiche la suivante. Entrée réaffiche la combinaison masquée pour vérifier les appuis ; Espace passe ensuite à la suivante. En mode 3, placer les disques de 8 cm sur la grille en centimètres et régler la longueur de pied et les limites de position. Aucun score. M ou Échap : réglages ; F : plein écran ; E : modifier le plan.",
   },
   {
     id: "bonneteau",

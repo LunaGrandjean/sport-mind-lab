@@ -111,15 +111,16 @@
           <div class="instructions">
             G = pied gauche · D = pied droit. L’affichage reste visible sans limite de temps.
             <strong>Espace masque la combinaison ; l’appui suivant en affiche une nouvelle.</strong>
-            Aucun score ni correction.
+            Entrée réaffiche la même combinaison pour vérifier les appuis, puis Espace passe à la
+            suivante. Aucun score.
           </div>
           <div class="actions">
             <button id="startButton" type="submit">Afficher une combinaison</button
             ><button type="button" class="secondary" id="menuFullscreen">Plein écran</button>
           </div>
           <p class="hint">
-            Pendant l’exercice : Espace afficher / masquer · M ou Échap réglages · F plein écran · E
-            modifier le plan du mode 3.
+            Pendant l’exercice : Espace afficher / masquer · Entrée revoir la combinaison · M ou
+            Échap réglages · F plein écran · E modifier le plan du mode 3.
           </p>
         </form>
       </section>
@@ -186,7 +187,10 @@
       </div>
       <footer>
         <p id="phaseHint" role="status"></p>
-        <button id="toggle" type="button">Masquer · Espace</button>
+        <div class="toolbar">
+          <button id="correction" class="secondary" type="button" disabled>Revoir · Entrée</button>
+          <button id="toggle" type="button">Masquer · Espace</button>
+        </div>
       </footer>
     </section>
     <script src="./test-shell.js"></script>

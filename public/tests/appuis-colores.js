@@ -43,6 +43,7 @@ const ids = [
   "stage",
   "board",
   "phaseHint",
+  "correction",
   "toggle",
 ];
 const ui = Object.fromEntries(ids.map((id) => [id, document.getElementById(id)]));
@@ -63,6 +64,7 @@ export const app = {
   selected: null,
   drag: null,
   visible: true,
+  correction: false,
   starting: false,
 };
 
@@ -281,14 +283,19 @@ function nextPose() {
     );
   }
   app.visible = true;
+  app.correction = false;
   updateToggle();
   redraw();
 }
 function updateToggle() {
-  ui.toggle.textContent = app.visible ? "Masquer · Espace" : "Nouvelle combinaison · Espace";
-  ui.phaseHint.textContent = app.visible
-    ? "Reproduisez les appuis. Espace masque cette combinaison."
-    : "Combinaison masquée. Espace affiche une nouvelle combinaison.";
+  ui.toggle.textContent =
+    app.visible && !app.correction ? "Masquer · Espace" : "Nouvelle combinaison · Espace";
+  ui.correction.disabled = app.visible;
+  ui.phaseHint.textContent = app.correction
+    ? "Correction : voici la même combinaison. Espace affiche une nouvelle combinaison."
+    : app.visible
+      ? "Reproduisez les appuis. Espace masque cette combinaison."
+      : "Combinaison masquée. Entrée la réaffiche ; Espace affiche une nouvelle combinaison.";
   ui.board.setAttribute(
     "aria-label",
     app.visible
@@ -316,11 +323,18 @@ async function start() {
 }
 function toggle() {
   if (app.phase !== "game") return;
-  if (app.visible) {
+  if (app.visible && !app.correction) {
     app.visible = false;
     updateToggle();
     redraw();
   } else nextPose();
+}
+function showCorrection() {
+  if (app.phase !== "game" || app.visible || !app.pose) return;
+  app.visible = true;
+  app.correction = true;
+  updateToggle();
+  redraw();
 }
 function menu() {
   app.drag = null;
@@ -361,6 +375,7 @@ for (const button of [ui.menuFullscreen, ui.fullscreen])
   button.addEventListener("click", fullscreen);
 ui.editPlan.addEventListener("click", openEditor);
 ui.toggle.addEventListener("click", toggle);
+ui.correction.addEventListener("click", showCorrection);
 ui.removePad.addEventListener("click", removePad);
 ui.snap.addEventListener("change", () => {
   select(app.selected);
@@ -428,6 +443,9 @@ document.addEventListener("keydown", (event) => {
   ) {
     event.preventDefault();
     removePad();
+  } else if (event.key === "Enter" && app.phase === "game") {
+    event.preventDefault();
+    showCorrection();
   } else if (event.code === "Space" && app.phase === "game") {
     event.preventDefault();
     toggle();
