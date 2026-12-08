@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Paintball · Reconnaissance</title>
+    <link rel="stylesheet" href="./paintball.css" />
+  </head>
+  <body>
+    <main id="menu" class="page">
+      <section class="panel">
+        <p class="eyebrow">Reconnaissance et inhibition</p>
+        <h1>Paintball</h1>
+        <p class="intro">
+          Même tenue, cinq visages. Repérez les personnes choisies dans le décor et appuyez sur
+          <strong>Espace</strong> uniquement quand l’une d’elles apparaît.
+        </p>
+        <form id="settingsForm">
+          <fieldset>
+            <legend>Personnes à viser · choisissez-en une ou plusieurs</legend>
+            <div id="people" class="people-grid"></div>
+          </fieldset>
+          <div class="fields">
+            <label for="level"
+              >Niveau
+              <input id="level" type="number" min="1" step="1" value="1" required />
+              <small id="levelHint"></small>
+            </label>
+            <label for="duration"
+              >Durée de l’exercice (secondes)
+              <input id="duration" type="number" min="1" max="3600" step="1" value="60" required />
+              <small>De 1 à 3 600 secondes, hors compte à rebours et pauses.</small>
+            </label>
+          </div>
+          <div class="instructions">
+            Une seule personne apparaît à la fois, à des endroits aléatoires. Espace = tirer sur la
+            personne visible. Ne tirez pas sur les autres. Le niveau choisi reste le même pendant la
+            séance ; plus il est élevé, plus les apparitions sont brèves. Le bilan et les
+            corrections s’affichent à la fin.
+          </div>
+          <p id="menuError" class="error" role="alert"></p>
+          <p id="assetStatus" class="hint" role="status">Chargement des personnages…</p>
+          <div class="actions">
+            <button id="start" type="submit" disabled>Démarrer l’exercice</button>
+            <button id="menuFullscreen" type="button" class="secondary">Plein écran (F)</button>
+          </div>
+          <p class="hint">
+            Pendant l’exercice : Espace tirer · P pause · F plein écran · M ou Échap réglages.
+          </p>
+        </form>
+      </section>
+    </main>
+
+    <section id="game" class="game" hidden aria-label="Terrain de paintball">
+      <header class="game-bar">
+        <div><strong>Paintball</strong><small id="gameInfo"></small></div>
+        <p id="clock" class="clock" aria-label="Temps restant">60,0 s</p>
+        <div class="toolbar">
+          <button id="pause" type="button" class="secondary">Pause (P)</button>
+          <button id="fullscreen" type="button" class="secondary">Plein écran</button>
+          <button id="gameMenu" type="button" class="secondary">Réglages (M)</button>
+        </div>
+      </header>
+      <div id="stage" class="stage">
+        <svg
+          class="scenery"
+          viewBox="0 0 1600 900"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1">
+              <stop stop-color="#b9dbe1" />
+              <stop offset="1" stop-color="#e8edce" />
+            </linearGradient>
+            <linearGradient id="ground" x2="0" y2="1">
+              <stop stop-color="#9ba871" />
+              <stop offset="1" stop-color="#c6bc8c" />
+            </linearGradient>
+            <pattern id="net" width="42" height="42" patternUnits="userSpaceOnUse">
+              <path d="M0 0L42 42M42 0L0 42" stroke="#344b38" stroke-width="1" opacity=".15" />
+            </pattern>
+            <pattern id="wood" width="90" height="160" patternUnits="userSpaceOnUse">
+              <rect width="90" height="160" fill="#897b58" />
+              <path
+                d="M2 0V160M8 20L19 68 10 112M56 0L63 70 52 150M88 0V160"
+                stroke="#6e6449"
+                stroke-width="3"
+                opacity=".6"
+              />
+            </pattern>
+          </defs>
+          <path fill="url(#sky)" d="M0 0H1600V900H0Z" />
+          <path
+            fill="#80967a"
+            d="M0 370L120 210 200 345 285 160 400 365 520 230 640 370 755 180 890 365 1030 230 1180 365 1300 190 1440 340 1550 240 1600 330V600H0Z"
+          />
+          <path
+            fill="#526e54"
+            d="M0 430L110 280 210 420 340 260 490 440 625 300 730 430 850 280 1000 440 1150 290 1290 440 1410 270 1520 420 1600 320V600H0Z"
+          />
+          <path fill="url(#ground)" d="M0 490Q800 430 1600 490V900H0Z" />
+          <path fill="url(#net)" d="M0 130H1600V530H0Z" />
+          <path
+            d="M130 160V550M560 135V510M1040 135V510M1470 160V550"
+            stroke="#495a42"
+            stroke-width="9"
+          />
+          <ellipse cx="285" cy="730" rx="210" ry="32" fill="#606747" opacity=".16" />
+          <ellipse cx="1260" cy="660" rx="160" ry="28" fill="#606747" opacity=".18" />
+          <path fill="url(#wood)" stroke="#655e43" stroke-width="5" d="M105 530H415V725H105Z" />
+          <path d="M105 552H415M105 698H415" stroke="#b3a17a" stroke-width="15" />
+          <path fill="url(#wood)" stroke="#655e43" stroke-width="5" d="M1170 500H1395V665H1170Z" />
+          <path d="M1170 525H1395M1170 640H1395" stroke="#b3a17a" stroke-width="13" />
+          <g fill="#526c66" stroke="#3d5650" stroke-width="5">
+            <rect x="715" y="482" width="115" height="175" rx="24" />
+            <ellipse cx="772" cy="487" rx="55" ry="13" />
+            <path d="M720 535H825M720 605H825" fill="none" />
+          </g>
+          <g fill="#b88b61" opacity=".8">
+            <path d="M70 830L500 780 550 810 100 870ZM1050 830L1390 800 1440 820 1080 860Z" />
+          </g>
+          <g fill="#d5b85f" opacity=".7">
+            <circle cx="218" cy="600" r="10" />
+            <circle cx="242" cy="610" r="5" />
+            <circle cx="1285" cy="565" r="9" />
+          </g>
+        </svg>
+        <div id="actor" class="person actor" hidden aria-hidden="true"></div>
+        <div id="shotMark" class="shot-mark" hidden aria-hidden="true"></div>
+        <div id="overlay" class="overlay">
+          <div class="overlay-card">
+            <p id="overlayTitle" class="eyebrow">Mémorisez vos cibles</p>
+            <div id="targetPreview" class="target-preview"></div>
+            <p id="countdown" class="countdown" role="status">3</p>
+            <p id="overlayText">Espace pour tirer uniquement sur ces personnes.</p>
+            <button id="resume" type="button" hidden>Reprendre (P)</button>
+          </div>
+        </div>
+      </div>
+      <footer class="game-bar">
+        <p>Espace : tirer sur une personne choisie · Ne pas tirer sur les autres.</p>
+        <button id="shoot" type="button">Tirer · Espace</button>
+        <span id="shotStatus" class="sr-only" role="status"></span>
+      </footer>
+    </section>
+
+    <main id="results" class="page" hidden>
+      <section class="panel">
+        <p class="eyebrow">Bilan de l’exercice</p>
+        <h1>Fin de la séance</h1>
+        <p id="resultInfo" class="intro"></p>
+        <div class="metrics" aria-label="Résultats">
+          <div><strong id="hits">0</strong><span>Réussites</span><small>Cibles visées</small></div>
+          <div>
+            <strong id="missed">0</strong><span>Cibles manquées</span
+            ><small>Apparues sans tir</small>
+          </div>
+          <div>
+            <strong id="wrong">0</strong><span>Mauvaises personnes</span
+            ><small>Tirs sur un distracteur</small>
+          </div>
+          <div>
+            <strong id="empty">0</strong><span>Tirs à vide</span
+            ><small>Aucune personne visible</small>
+          </div>
+        </div>
+        <p id="resultDetails" class="hint"></p>
+        <h2>Les personnes à viser</h2>
+        <div id="resultTargets" class="target-preview"></div>
+        <h2>Correction des erreurs</h2>
+        <p id="errorSummary" role="status"></p>
+        <div id="errorList" class="error-list"></div>
+        <button id="moreErrors" type="button" class="secondary" hidden>Afficher la suite</button>
+        <div class="actions">
+          <button id="restart" type="button">Recommencer</button>
+          <button id="resultMenu" type="button" class="secondary">Changer les réglages</button>
+        </div>
+      </section>
+    </main>
+    <script src="./test-shell.js"></script>
+    <script type="module" src="./paintball.js"></script>
+  </body>
+</html>

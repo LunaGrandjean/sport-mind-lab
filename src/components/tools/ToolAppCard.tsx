@@ -22,6 +22,7 @@ import type { HtmlTool } from "@/lib/test-definitions";
 type IconTone = "blue" | "cyan" | "green" | "amber" | "red" | "slate" | "violet";
 
 const toolImages: Record<string, string> = {
+  "paintball": "/paintball.svg",
   "appuis-colores": "/appuis-colores.svg",
   "bonneteau": "/bonneteau.svg",
   "anticipation-trajectoires": "/anticipation-trajectoires.svg",

@@ -67,6 +67,15 @@ export const HTML_TESTS: HtmlTool[] = [
 
 export const PRACTICE_APPS: HtmlTool[] = [
   {
+    id: "paintball",
+    title: "Paintball · Reconnaissance",
+    type: "application",
+    htmlPath: "/tests/paintball.html",
+    description: "Reconnaître les personnes à viser parmi cinq visages en tenue identique, dans un décor de paintball.",
+    objective: "Travailler la reconnaissance visuelle, l’attention sélective et l’inhibition motrice.",
+    instructions: "Choisir une ou plusieurs personnes, le niveau et la durée en secondes. Après le compte à rebours, Espace tire sur la personne visible. S’abstenir pour les autres. Le bilan distingue réussites, cibles manquées, mauvaises personnes visées et tirs à vide, avec correction des erreurs. P : pause ; F : plein écran ; M ou Échap : réglages.",
+  },
+  {
     id: "appuis-colores",
     title: "Appuis colorés",
     type: "application",
