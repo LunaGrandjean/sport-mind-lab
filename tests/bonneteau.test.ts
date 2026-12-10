@@ -77,7 +77,7 @@ describe("Bonneteau", () => {
     }
   });
 
-  test("les déplacements libres restent dans la table sans masquer les autres gobelets", () => {
+  test("les déplacements restent dans la table ; les départs et les numéros finaux sont espacés", () => {
     for (const [width, height] of [
       [1200, 600],
       [390, 558],
@@ -92,7 +92,7 @@ describe("Bonneteau", () => {
           expect(cup.x).toBeLessThanOrEqual(round.bounds.right + 0.01);
           expect(cup.y).toBeGreaterThanOrEqual(round.bounds.top - 0.01);
           expect(cup.y).toBeLessThanOrEqual(round.bounds.bottom + 0.01);
-          for (const other of positions.slice(index + 1))
+          for (const other of sample === 0 || sample === 600 ? positions.slice(index + 1) : [])
             expect(
               Math.hypot(
                 (cup.x - other.x) / round.separationX,
@@ -143,67 +143,80 @@ describe("Bonneteau", () => {
     ).toBeLessThan(0.1);
   });
 
-  test("les gobelets changent chacun de rythme et font demi-tour brusquement même loin des bords et des voisins", () => {
-    let mixedRhythms = 0,
-      interiorReversals = 0;
-    const reversalCups = new Set<number>(),
-      reversalTimes = new Map<string, Set<number>>();
+  test("20 gobelets au niveau 110 parcourent largement la table et croisent de nombreux partenaires", () => {
     for (const seed of [9, 17, 42]) {
-      const round = makeRound({ balls: 1, cups: 3, level: 1 }, 1200, 700, seeded(seed));
-      const baseSpeed = 2.1 / calibration(1).swapDuration;
-      const speeds = Array.from({ length: 3 }, () => [] as number[]);
-      for (let time = 0.8; time < round.duration - 1; time += 0.025) {
-        const before = cupPositions(round, time - 0.025),
-          now = cupPositions(round, time),
-          after = cupPositions(round, time + 0.025);
-        const currentSpeeds: number[] = [];
-        for (let id = 0; id < 3; id++) {
-          const vx = (now[id].x - before[id].x) / round.separationX / 0.025,
-            vy = (now[id].y - before[id].y) / round.separationY / 0.025,
-            nx = (after[id].x - now[id].x) / round.separationX / 0.025,
-            ny = (after[id].y - now[id].y) / round.separationY / 0.025;
-          const speed = Math.hypot(vx, vy),
-            nextSpeed = Math.hypot(nx, ny);
-          speeds[id].push(speed);
-          currentSpeeds.push(speed);
-          const awayFromWalls =
-            now[id].x > round.bounds.left + round.separationX * 0.8 &&
-            now[id].x < round.bounds.right - round.separationX * 0.8 &&
-            now[id].y > round.bounds.top + round.separationY * 0.6 &&
-            now[id].y < round.bounds.bottom - round.separationY * 0.6;
-          const awayFromCups = now.every(
-            (cup, index) =>
-              index === id ||
-              Math.hypot(
-                (cup.x - now[id].x) / round.separationX,
-                (cup.y - now[id].y) / round.separationY,
-              ) > 1.8,
-          );
-          if (
-            speed > baseSpeed * 0.3 &&
-            nextSpeed > baseSpeed * 0.3 &&
-            (vx * nx + vy * ny) / (speed * nextSpeed) < -0.6
-          ) {
-            if (awayFromWalls && awayFromCups) interiorReversals++;
-            reversalCups.add(id);
-            const key = `${seed}:${Math.round(time * 10)}`;
-            if (!reversalTimes.has(key)) reversalTimes.set(key, new Set());
-            reversalTimes.get(key)!.add(id);
+      const round = makeRound({ balls: 1, cups: 20, level: 110 }, 1200, 600, seeded(seed));
+      const paths = Array.from({ length: 20 }, () => ({
+        distance: 0,
+        minX: Infinity,
+        maxX: -Infinity,
+        minY: Infinity,
+        maxY: -Infinity,
+        partners: new Set<number>(),
+      }));
+      let before = cupPositions(round, 0),
+        inversions = 0;
+      for (let time = 1 / 120; time <= round.duration; time += 1 / 120) {
+        const now = cupPositions(round, time);
+        for (let id = 0; id < 20; id++) {
+          const path = paths[id],
+            cup = now[id];
+          path.distance += Math.hypot(cup.x - before[id].x, cup.y - before[id].y);
+          path.minX = Math.min(path.minX, cup.x);
+          path.maxX = Math.max(path.maxX, cup.x);
+          path.minY = Math.min(path.minY, cup.y);
+          path.maxY = Math.max(path.maxY, cup.y);
+          for (let other = id + 1; other < 20; other++) {
+            if (
+              Math.abs(cup.x - now[other].x) < round.cupWidth * 0.7 &&
+              Math.abs(cup.y - now[other].y) < round.cupWidth * 1.1
+            ) {
+              path.partners.add(other);
+              paths[other].partners.add(id);
+              if ((cup.y - now[other].y) * (before[id].y - before[other].y) < 0) inversions++;
+            }
           }
         }
-        if (
-          Math.min(...currentSpeeds) < baseSpeed * 0.6 &&
-          Math.max(...currentSpeeds) > baseSpeed * 1.1
-        )
-          mixedRhythms++;
+        before = now;
       }
-      for (const values of speeds)
-        expect(Math.max(...values)).toBeGreaterThan(Math.min(...values) * 3);
+      for (const path of paths) {
+        expect(path.maxX - path.minX).toBeGreaterThan(
+          (round.bounds.right - round.bounds.left) * 0.65,
+        );
+        expect(path.maxY - path.minY).toBeGreaterThan(
+          (round.bounds.bottom - round.bounds.top) * 0.65,
+        );
+        expect(path.distance).toBeGreaterThan(Math.hypot(round.width, round.height) * 8);
+        expect(path.partners.size).toBeGreaterThan(12);
+      }
+      expect(inversions).toBeGreaterThan(30);
     }
-    expect(mixedRhythms).toBeGreaterThan(20);
-    expect(interiorReversals).toBeGreaterThan(3);
-    expect(reversalCups.size).toBe(3);
-    expect([...reversalTimes.values()].some((cups) => cups.size === 1)).toBe(true);
+  });
+
+  test("les trajectoires ne font plus de demi-tours instantanés ; le niveau augmente le déplacement utile", () => {
+    const rates = [];
+    for (const level of [1, 110]) {
+      const round = makeRound({ balls: 1, cups: 20, level }, 1200, 600, seeded(17));
+      let distance = 0;
+      for (let time = 0.02; time < round.duration - 0.02; time += 0.02) {
+        const before = cupPositions(round, time - 0.02),
+          now = cupPositions(round, time),
+          after = cupPositions(round, time + 0.02);
+        for (let id = 0; id < 20; id++) {
+          const vx = now[id].x - before[id].x,
+            vy = now[id].y - before[id].y;
+          const nx = after[id].x - now[id].x,
+            ny = after[id].y - now[id].y;
+          const speed = Math.hypot(vx, vy),
+            nextSpeed = Math.hypot(nx, ny);
+          distance += speed;
+          if (speed > 4 && nextSpeed > 4)
+            expect((vx * nx + vy * ny) / (speed * nextSpeed)).toBeGreaterThan(0.5);
+        }
+      }
+      rates.push(distance / round.duration);
+    }
+    expect(rates[1]).toBeGreaterThan(rates[0] * 2.5);
   });
 
   test("il reste toujours un gobelet vide et les paramètres invalides sont refusés", () => {
