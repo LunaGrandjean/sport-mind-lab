@@ -12,10 +12,27 @@
         <p class="eyebrow">Reconnaissance et inhibition</p>
         <h1>Paintball</h1>
         <p class="intro">
-          Même tenue, cinq visages. Repérez les personnes choisies dans le décor et appuyez sur
-          <strong>Espace</strong> uniquement quand l’une d’elles apparaît.
+          Même tenue, cinq visages. Repérez les personnes choisies dans le décor et utilisez la
+          touche de tir du mode choisi uniquement quand une cible apparaît.
         </p>
         <form id="settingsForm">
+          <fieldset>
+            <legend>Choisir un mode</legend>
+            <div class="mode-options">
+              <label
+                ><input type="radio" name="mode" value="1" checked /><span
+                  ><strong>1 · Reconnaissance</strong
+                  ><small>Une personne à la fois · Espace pour tirer.</small></span
+                ></label
+              >
+              <label
+                ><input type="radio" name="mode" value="2" /><span
+                  ><strong>2 · Gauche / droite</strong
+                  ><small>Une ou deux personnes · X à gauche, N à droite.</small></span
+                ></label
+              >
+            </div>
+          </fieldset>
           <fieldset>
             <legend>Personnes à viser · choisissez-en une ou plusieurs</legend>
             <div id="people" class="people-grid"></div>
@@ -32,7 +49,7 @@
               <small>De 1 à 3 600 secondes, hors compte à rebours et pauses.</small>
             </label>
           </div>
-          <div class="instructions">
+          <div id="modeInstructions" class="instructions">
             Une seule personne apparaît à la fois, à des endroits aléatoires. Espace = tirer sur la
             personne visible. Ne tirez pas sur les autres. Le niveau choisi reste le même pendant la
             séance ; plus il est élevé, plus les apparitions sont brèves. Le bilan et les
@@ -45,7 +62,8 @@
             <button id="menuFullscreen" type="button" class="secondary">Plein écran (F)</button>
           </div>
           <p class="hint">
-            Pendant l’exercice : Espace tirer · P pause · F plein écran · M ou Échap réglages.
+            <span id="menuKeys">Mode 1 : Espace tirer.</span> P pause · F plein écran · M ou Échap
+            réglages.
           </p>
         </form>
       </section>
@@ -126,8 +144,13 @@
             <circle cx="1285" cy="565" r="9" />
           </g>
         </svg>
+        <div id="sideGuides" class="side-guides" hidden aria-hidden="true">
+          <span>Gauche · X</span><span>Droite · N</span>
+        </div>
         <div id="actor" class="person actor" hidden aria-hidden="true"></div>
+        <div id="actorRight" class="person actor" hidden aria-hidden="true"></div>
         <div id="shotMark" class="shot-mark" hidden aria-hidden="true"></div>
+        <div id="shotMarkRight" class="shot-mark" hidden aria-hidden="true"></div>
         <div id="overlay" class="overlay">
           <div class="overlay-card">
             <p id="overlayTitle" class="eyebrow">Mémorisez vos cibles</p>
@@ -139,8 +162,14 @@
         </div>
       </div>
       <footer class="game-bar">
-        <p>Espace : tirer sur une personne choisie · Ne pas tirer sur les autres.</p>
+        <p id="gameInstructions">
+          Espace : tirer sur une personne choisie · Ne pas tirer sur les autres.
+        </p>
         <button id="shoot" type="button">Tirer · Espace</button>
+        <div id="shootSides" class="shoot-sides" hidden>
+          <button id="shootLeft" type="button">Gauche · X</button
+          ><button id="shootRight" type="button">Droite · N</button>
+        </div>
         <span id="shotStatus" class="sr-only" role="status"></span>
       </footer>
     </section>
@@ -162,10 +191,11 @@
           </div>
           <div>
             <strong id="empty">0</strong><span>Tirs à vide</span
-            ><small>Aucune personne visible</small>
+            ><small id="emptyHint">Aucune personne visible</small>
           </div>
         </div>
         <p id="resultDetails" class="hint"></p>
+        <p id="sideResults" class="hint" hidden></p>
         <h2>Les personnes à viser</h2>
         <div id="resultTargets" class="target-preview"></div>
         <h2>Correction des erreurs</h2>

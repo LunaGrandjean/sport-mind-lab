@@ -71,9 +71,9 @@ export const PRACTICE_APPS: HtmlTool[] = [
     title: "Paintball · Reconnaissance",
     type: "application",
     htmlPath: "/tests/paintball.html",
-    description: "Reconnaître les personnes à viser parmi cinq visages en tenue identique, dans un décor de paintball.",
+    description: "Reconnaître les personnes à viser parmi cinq visages en tenue identique : tir simple ou choix gauche/droite.",
     objective: "Travailler la reconnaissance visuelle, l’attention sélective et l’inhibition motrice.",
-    instructions: "Choisir une ou plusieurs personnes, le niveau et la durée en secondes. Après le compte à rebours, Espace tire sur la personne visible. S’abstenir pour les autres. Le bilan distingue réussites, cibles manquées, mauvaises personnes visées et tirs à vide, avec correction des erreurs. P : pause ; F : plein écran ; M ou Échap : réglages.",
+    instructions: "Choisir le mode, une ou plusieurs personnes, le niveau et la durée. Mode 1 : Espace pour tirer. Mode 2 : une ou deux personnes apparaissent ; X vise à gauche, N à droite. Deux cibles : appuyer sur X et N ; aucune cible : s’abstenir. Chaque côté est évalué séparément, avec correction des erreurs à la fin. P : pause ; F : plein écran ; M ou Échap : réglages.",
   },
   {
     id: "appuis-colores",
