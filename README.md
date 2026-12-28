@@ -220,6 +220,9 @@ Prévois une architecture simple, que je pourrai ensuite connecter à une vraie 
 
 ## Development
 
+Pour tester les changements sur `develop` avant de les publier sur `main`, suivre
+le [guide développement et production](docs/DEVELOPPEMENT.md).
+
 La configuration des comptes, de la synchronisation et de l'import initial est
 détaillée dans le [guide Supabase](docs/SUPABASE.md).
 

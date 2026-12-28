@@ -1,0 +1,11 @@
+#!/bin/sh
+# Installed for this clone with: git config core.hooksPath scripts/git-hooks
+# Server-side branch protection is still configured separately on GitHub.
+while read -r local_ref local_sha remote_ref remote_sha
+do
+  if [ "$remote_ref" = "refs/heads/main" ]; then
+    printf '%s\n' 'Push direct sur main bloque : pousse develop, teste la Preview Vercel, puis ouvre une pull request vers main.' >&2
+    exit 1
+  fi
+done
+exit 0

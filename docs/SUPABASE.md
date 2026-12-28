@@ -47,8 +47,10 @@ aucune clé `service_role`, `secret` ou clé SMTP ne doit être placée dans une
 variable `VITE_*`.
 
 Dans **Vercel → sport-mind-lab → Settings → Environment Variables**, ajouter les
-mêmes variables pour **Production** et **Development**, puis redéployer.
-Pour les Preview, préférer un projet Supabase de test avec des comptes fictifs.
+mêmes variables pour **Production**, **Preview** et **Development**, puis
+redéployer l'environnement concerné. L'utilisatrice a choisi de partager la base
+Supabase existante entre ces environnements : utiliser le compte Luna pour les
+essais. Le [guide développement](DEVELOPPEMENT.md) décrit le circuit de publication.
 En production, une configuration absente affiche un écran d'indisponibilité,
 sans basculer silencieusement vers des données locales.
 
