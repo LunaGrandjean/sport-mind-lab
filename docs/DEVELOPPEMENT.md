@@ -34,8 +34,10 @@ Conserver un seul projet Vercel, relié au dépôt
    autorisé au projet. Ne pas désactiver la protection du site pour contourner
    ce contrôle.
 
-La configuration `vercel.json` fixe Bun 1.4.4 et conserve `bun.lock`. Une version
-testée et une version publiée installent ainsi les mêmes dépendances.
+La configuration `vercel.json` conserve `bun.lock`. Une version testée et une
+version publiée installent ainsi les mêmes dépendances. Les vérifications locales
+et GitHub utilisent Bun 1.4.4 ; Vercel utilise le Bun fourni dans son environnement
+de compilation et refuse de modifier le verrouillage des dépendances.
 
 ## Réglages Supabase pour la Preview
 
