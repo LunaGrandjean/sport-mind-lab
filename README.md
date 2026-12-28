@@ -220,6 +220,9 @@ Prévois une architecture simple, que je pourrai ensuite connecter à une vraie 
 
 ## Development
 
+La configuration des comptes, de la synchronisation et de l'import initial est
+détaillée dans le [guide Supabase](docs/SUPABASE.md).
+
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
 
 ```sh

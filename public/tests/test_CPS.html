@@ -146,6 +146,7 @@ let side;
 let resultChart;
 let attemptId;
 const athleteId = new URLSearchParams(window.location.search).get("athleteId");
+const accountId = new URLSearchParams(window.location.search).get("accountId");
 
 function sideLabel(value) {
     return value === "G" ? "Gauche (G)" : "Droite (D)";
@@ -153,7 +154,7 @@ function sideLabel(value) {
 
 function historyKey() {
     const identity = athleteId || JSON.stringify([nom.value, prenom.value, age.value]);
-    return "sport-mind-lab:cps:" + identity;
+    return "sport-mind-lab:cps:" + (accountId ? accountId + ":" : "") + identity;
 }
 
 function readHistory(key = historyKey()) {
@@ -201,7 +202,7 @@ function renderHistory() {
             columns.appendChild(section);
         }
         container.appendChild(columns);
-        const legacyCount = readHistory(`${nom.value}_${prenom.value}_${age.value}`).filter(item => !item.side).length;
+        const legacyCount = accountId ? 0 : readHistory(`${nom.value}_${prenom.value}_${age.value}`).filter(item => !item.side).length;
         if (legacyCount) {
             const note = document.createElement("p");
             note.textContent = `${legacyCount} ancien(s) essai(s) conservé(s) sans côté renseigné ; exclus des comparaisons gauche/droite.`;

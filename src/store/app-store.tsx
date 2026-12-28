@@ -13,7 +13,8 @@ import { isCpsExercise } from "@/lib/domain";
 import { INITIAL_ATHLETES, INITIAL_RESULTS } from "@/lib/mock-data";
 import { clampRadarScore, RADAR_MAX_SCORE } from "@/lib/scoring";
 
-interface AppStore {
+export interface AppStore {
+  accountId?: string;
   athletes: Athlete[];
   results: Result[];
   sessionNotes: SessionNote[];
@@ -33,7 +34,7 @@ interface AppStore {
   importData: (data: unknown) => void;
 }
 
-const StoreContext = createContext<AppStore | null>(null);
+export const StoreContext = createContext<AppStore | null>(null);
 const STORAGE_KEY = "sport-mind-lab-store";
 
 interface PersistedStore {
@@ -65,7 +66,7 @@ function loadPersistedStore(): PersistedStore {
       results: INITIAL_RESULTS,
       sessionNotes: [],
       bilanNotes: [],
-      selectedAthleteId: INITIAL_ATHLETES[0].id,
+      selectedAthleteId: INITIAL_ATHLETES[0]!.id,
     };
   }
 
@@ -77,7 +78,7 @@ function loadPersistedStore(): PersistedStore {
     const selectedAthleteId =
       parsed.selectedAthleteId && athletes.some((a) => a.id === parsed.selectedAthleteId)
         ? parsed.selectedAthleteId
-        : athletes[0].id;
+        : athletes[0]!.id;
 
     const results = (parsed.results ?? INITIAL_RESULTS).map((result) => ({
       ...result,
@@ -102,7 +103,7 @@ function loadPersistedStore(): PersistedStore {
       results: INITIAL_RESULTS,
       sessionNotes: [],
       bilanNotes: [],
-      selectedAthleteId: INITIAL_ATHLETES[0].id,
+      selectedAthleteId: INITIAL_ATHLETES[0]!.id,
     };
   }
 }
@@ -263,7 +264,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
     const selectedId = data.athletes.some((a) => a.id === data.selectedAthleteId)
       ? data.selectedAthleteId
-      : data.athletes[0].id;
+      : data.athletes[0]!.id;
 
     setAthletes(data.athletes);
     setResults(
@@ -283,7 +284,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AppStore>(() => {
-    const selectedAthlete = athletes.find((a) => a.id === selectedAthleteId) ?? athletes[0];
+    const selectedAthlete = athletes.find((a) => a.id === selectedAthleteId) ?? athletes[0]!;
     return {
       athletes,
       results,

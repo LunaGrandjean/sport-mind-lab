@@ -10,7 +10,7 @@ import {
 import type { ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { AppStoreProvider } from "@/store/app-store";
+import { AccountGate } from "@/components/auth/AccountGate";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { SoundPanel } from "@/components/sound/SoundPanel";
 import { Toaster } from "@/components/ui/sonner";
@@ -38,7 +38,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
 
@@ -117,7 +117,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppStoreProvider>
+      <AccountGate>
         <div className="flex min-h-screen w-full flex-col bg-background text-foreground">
           <AppSidebar />
           <main className="mx-auto w-full max-w-[1600px] flex-1 overflow-x-hidden px-4 py-5 sm:px-6 lg:px-8">
@@ -129,8 +129,8 @@ function RootComponent() {
           </footer>
           <SoundPanel />
         </div>
-        <Toaster position="top-right" />
-      </AppStoreProvider>
+      </AccountGate>
+      <Toaster position="top-right" />
     </QueryClientProvider>
   );
 }

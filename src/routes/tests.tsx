@@ -36,7 +36,7 @@ export const Route = createFileRoute("/tests")({
 });
 
 function Tests() {
-  const { selectedAthlete, addResults } = useAppStore();
+  const { selectedAthlete, addResults, accountId } = useAppStore();
   const [active, setActive] = useState<HtmlTool | null>(null);
   const [rawScore, setRawScore] = useState("");
   const [mode, setMode] = useState("Standard");
@@ -203,7 +203,7 @@ function Tests() {
                 <iframe
                   ref={iframeRef}
                   title={active.title}
-                  src={toolUrlWithAthlete(active.htmlPath, selectedAthlete)}
+                  src={toolUrlWithAthlete(active.htmlPath, selectedAthlete, accountId)}
                   className="h-[68vh] w-full border-0 bg-white lg:h-full"
                   allow="fullscreen; autoplay"
                 />
@@ -278,7 +278,7 @@ function Tests() {
               {active && (
                 <Button asChild variant="outline" className="w-full gap-2">
                   <a
-                    href={toolUrlWithAthlete(active.htmlPath, selectedAthlete)}
+                    href={toolUrlWithAthlete(active.htmlPath, selectedAthlete, accountId)}
                     target="_blank"
                     rel="noreferrer"
                   >

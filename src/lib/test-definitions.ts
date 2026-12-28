@@ -206,12 +206,13 @@ export function findTool(id: string) {
   return [...HTML_TESTS, ...PRACTICE_APPS].find((tool) => tool.id === id);
 }
 
-export function toolUrlWithAthlete(path: string, athlete: Athlete) {
+export function toolUrlWithAthlete(path: string, athlete: Athlete, accountId?: string) {
   const params = new URLSearchParams({
     athleteId: athlete.id,
     nom: athlete.nom || "Session",
     prenom: athlete.prenom || "Sportif",
     age: athlete.age ? String(athlete.age) : "",
   });
+  if (accountId) params.set("accountId", accountId);
   return `${path}?${params.toString()}`;
 }
