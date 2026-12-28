@@ -244,42 +244,41 @@ export function CloudAppStoreProvider({
           selectedAthleteId: selectedAthlete.id,
         }}
       >
-        <div
-          className="no-print flex flex-wrap items-center justify-between gap-2 border-b bg-white px-4 py-2 text-sm"
-          role="status"
-          aria-live="polite"
-        >
-          <p className={snapshot.error ? "text-red-700" : "text-slate-600"}>
-            {snapshot.error ??
-              (snapshot.pending
-                ? "Enregistrement en cours…"
-                : "Données enregistrées sur ton compte")}
-          </p>
-          <div className="flex gap-2">
-            {(snapshot.error || snapshot.pending > 0) && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={snapshot.saving}
-                  onClick={() => void engine.refresh()}
-                >
-                  Réessayer
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => exportJson(actions.exportData())}
-                >
-                  Exporter une sauvegarde
-                </Button>
-              </>
-            )}
-            <span data-sync-pending={snapshot.pending} className="sr-only">
-              {snapshot.pending} modification(s) en attente
-            </span>
+        {(snapshot.error || snapshot.pending > 0) && (
+          <div
+            className="no-print flex flex-wrap items-center justify-between gap-2 border-b bg-white px-4 py-2 text-sm"
+            role="status"
+            aria-live="polite"
+          >
+            <p className={snapshot.error ? "text-red-700" : "text-slate-600"}>
+              {snapshot.error ?? "Enregistrement en cours…"}
+            </p>
+            <div className="flex gap-2">
+              {(snapshot.error || snapshot.pending > 0) && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={snapshot.saving}
+                    onClick={() => void engine.refresh()}
+                  >
+                    Réessayer
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => exportJson(actions.exportData())}
+                  >
+                    Exporter une sauvegarde
+                  </Button>
+                </>
+              )}
+              <span data-sync-pending={snapshot.pending} className="sr-only">
+                {snapshot.pending} modification(s) en attente
+              </span>
+            </div>
           </div>
-        </div>
+        )}
         {data.athletes.length ? (
           children
         ) : (
